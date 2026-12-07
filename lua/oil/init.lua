@@ -1354,12 +1354,27 @@ M.setup = function(opts)
       end
       -- This new window is a split off of an oil window. We need to transfer the window
       -- variables. First, locate the parent window
+      local cur_win = vim.api.nvim_get_current_win()
       local parent_win
       -- First search windows in this tab, then search all windows
       local winids = vim.list_extend(vim.api.nvim_tabpage_list_wins(0), vim.api.nvim_list_wins())
       for _, winid in ipairs(winids) do
         if vim.api.nvim_win_is_valid(winid) then
           if vim.w[winid].oil_did_enter then
+            parent_win = winid
+            break
+          end
+        end
+      end
+      if not parent_win then
+        -- A split can occur before BufEnter sets oil_did_enter on the parent window
+        -- (e.g. during BufReadCmd or an exrc trust prompt)
+        for _, winid in ipairs(winids) do
+          if
+            winid ~= cur_win
+            and vim.api.nvim_win_is_valid(winid)
+            and vim.api.nvim_win_get_buf(winid) == params.buf
+          then
             parent_win = winid
             break
           end
@@ -1374,7 +1389,7 @@ M.setup = function(opts)
       end
 
       -- Then transfer over the relevant window vars
-      vim.w.oil_did_enter = true
+      vim.w.oil_did_enter = vim.w[parent_win].oil_did_enter
       vim.w.oil_original_buffer = vim.w[parent_win].oil_original_buffer
       vim.w.oil_original_view = vim.w[parent_win].oil_original_view
       vim.w.oil_original_alternate = vim.w[parent_win].oil_original_alternate
