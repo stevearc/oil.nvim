@@ -52,7 +52,8 @@ local function compare_link_target(meta, parsed_entry)
     return false
   end
   -- Make sure we trim off any trailing path slashes from both sources
-  local meta_name = meta.link:gsub("[/\\]$", "")
+  -- Newlines are stripped from the link target when rendering, so strip them here too
+  local meta_name = meta.link:gsub("\n", ""):gsub("[/\\]$", "")
   local parsed_name = parsed_entry.link_target:gsub("[/\\]$", "")
   return meta_name == parsed_name
 end
