@@ -1,4 +1,5 @@
 local fs = require("oil.fs")
+local util = require("oil.util")
 local ms = require("vim.lsp.protocol").Methods
 if vim.fn.has("nvim-0.10") == 0 then
   ms = {
@@ -125,7 +126,7 @@ local function get_matching_paths(client, filters, paths)
   end
 
   local workspace_folders = vim.tbl_map(function(folder)
-    return vim.uri_to_fname(folder.uri)
+    return util.uri_to_fname(folder.uri)
   end, client.workspace_folders or {})
   local function get_matching_workspace(path)
     for _, workspace in ipairs(workspace_folders) do
@@ -173,7 +174,7 @@ local function will_file_operation(method, capability_name, files, options)
       local params = {
         files = vim.tbl_map(function(file)
           return {
-            uri = vim.uri_from_fname(file),
+            uri = util.uri_from_fname(file),
           }
         end, matching_files),
       }
@@ -215,7 +216,7 @@ local function did_file_operation(method, capability_name, files)
       local params = {
         files = vim.tbl_map(function(file)
           return {
-            uri = vim.uri_from_fname(file),
+            uri = util.uri_from_fname(file),
           }
         end, matching_files),
       }
@@ -294,8 +295,8 @@ function M.will_rename_files(files, options)
       local params = {
         files = vim.tbl_map(function(src_file)
           return {
-            oldUri = vim.uri_from_fname(src_file),
-            newUri = vim.uri_from_fname(files[src_file]),
+            oldUri = util.uri_from_fname(src_file),
+            newUri = util.uri_from_fname(files[src_file]),
           }
         end, matching_files),
       }
@@ -333,8 +334,8 @@ function M.did_rename_files(files)
       local params = {
         files = vim.tbl_map(function(src_file)
           return {
-            oldUri = vim.uri_from_fname(src_file),
-            newUri = vim.uri_from_fname(files[src_file]),
+            oldUri = util.uri_from_fname(src_file),
+            newUri = util.uri_from_fname(files[src_file]),
           }
         end, matching_files),
       }

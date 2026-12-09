@@ -8,6 +8,39 @@ local FIELD_NAME = constants.FIELD_NAME
 local FIELD_TYPE = constants.FIELD_TYPE
 local FIELD_META = constants.FIELD_META
 
+---@param path string
+---@return string
+M.uri_from_fname = function(path)
+  if vim.fn.has("nvim-0.13") == 1 then
+    return vim.uri.from_fname(path)
+  else
+    ---@diagnostic disable-next-line: deprecated
+    return vim.uri_from_fname(path)
+  end
+end
+
+---@param uri string
+---@return string
+M.uri_to_fname = function(uri)
+  if vim.fn.has("nvim-0.13") == 1 then
+    return vim.uri.to_fname(uri)
+  else
+    ---@diagnostic disable-next-line: deprecated
+    return vim.uri_to_fname(uri)
+  end
+end
+
+---@param uri string
+---@return integer
+M.uri_to_bufnr = function(uri)
+  if vim.fn.has("nvim-0.13") == 1 then
+    return vim.uri.to_buf(uri)
+  else
+    ---@diagnostic disable-next-line: deprecated
+    return vim.uri_to_bufnr(uri)
+  end
+end
+
 ---@alias oil.IconProvider fun(type: string, name: string, conf: table?): (icon: string, hl: string)
 
 ---@param url string
