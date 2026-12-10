@@ -145,4 +145,30 @@ a.describe("regression tests", function()
     end, 10)
     assert.equals("a.txt", vim.fn.expand("%:t"))
   end)
+
+  -- https://github.com/stevearc/oil.nvim/issues/770
+  a.it("does not warn when oil window is split during BufReadCmd before BufEnter", function()
+    local warnings = {}
+    local orig_notify = vim.notify
+    vim.notify = function(msg, lvl)
+      if lvl == vim.log.levels.WARN then
+        table.insert(warnings, msg)
+      end
+    end
+    local ok, err = pcall(function()
+      vim.api.nvim_create_autocmd("BufReadCmd", {
+        pattern = "oil://*",
+        nested = true,
+        once = true,
+        callback = function()
+          vim.cmd("vsplit")
+        end,
+      })
+      vim.cmd.edit({ args = { tmpdir.path } })
+      test_util.wait_for_autocmd({ "User", pattern = "OilEnter" })
+    end)
+    vim.notify = orig_notify
+    assert.is_true(ok, err)
+    assert.are.same({}, warnings)
+  end)
 end)
