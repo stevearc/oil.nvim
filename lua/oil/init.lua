@@ -819,7 +819,7 @@ local function clear_nvim_dir_state(bufnr)
   vim.bo[bufnr].modifiable = true
   -- The directory browser sets a buffer-local working directory
   vim.api.nvim_buf_call(bufnr, function()
-    pcall(vim.cmd, "bcd!")
+    pcall(vim.cmd.bcd, { bang = true })
   end)
 end
 

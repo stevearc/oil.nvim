@@ -125,9 +125,11 @@ local function get_matching_paths(client, filters, paths)
     return false
   end
 
-  local workspace_folders = vim.tbl_map(function(folder)
-    return util.uri_to_fname(folder.uri)
-  end, client.workspace_folders or {})
+  ---@type string[]
+  local workspace_folders = {}
+  for _, folder in ipairs(client.workspace_folders or {}) do
+    table.insert(workspace_folders, util.uri_to_fname(folder.uri))
+  end
   local function get_matching_workspace(path)
     for _, workspace in ipairs(workspace_folders) do
       if fs.is_subpath(workspace, path) then
