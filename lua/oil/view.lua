@@ -751,7 +751,8 @@ local function get_link_text(name, meta)
     end
 
     if meta.link then
-      link_text = "-> " .. meta.link
+      -- Strip newlines the same way we do for filenames
+      link_text = "-> " .. meta.link:gsub("\n", "")
       if meta.link_stat and meta.link_stat.type == "directory" then
         link_text = util.addslash(link_text)
       end
