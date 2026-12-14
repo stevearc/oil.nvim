@@ -181,4 +181,33 @@ a.describe("regression tests", function()
     assert.equals("oil", vim.bo[bufnr].filetype)
     assert.are.same({ "a.txt" }, test_util.parse_entries(bufnr))
   end)
+
+  a.it("cleans up the builtin directory browser when lazy-loaded", function()
+    local has_dir, nvim_dir = pcall(require, "nvim.dir")
+    if not has_dir then
+      return
+    end
+    tmpdir:create({ "a.txt" })
+    -- Simulate oil being set up after the builtin directory browser opened a directory
+    vim.cmd.enew()
+    local bufnr = vim.api.nvim_get_current_buf()
+    vim.api.nvim_buf_set_name(bufnr, tmpdir.path)
+    nvim_dir.try_open(bufnr, tmpdir.path)
+    vim.wait(1000, function()
+      return vim.b[bufnr].nvim_dir ~= nil and vim.fn.maparg("R", "n") ~= ""
+    end, 10)
+    assert.not_nil(vim.b[bufnr].nvim_dir)
+    oil.setup({ prompt_save_on_select_new_entry = false })
+    -- Reloading should be handled by oil, not the builtin directory browser
+    vim.cmd.edit()
+    test_util.wait_for_autocmd({ "User", pattern = "OilEnter" })
+    assert.equals("oil", vim.bo.filetype)
+    assert.is_nil(vim.b.nvim_dir)
+    assert.is_false(vim.bo.readonly)
+    assert.equals("", vim.fn.maparg("R", "n"))
+    assert.equals("", vim.fn.maparg("<Plug>(nvim-dir-split)", "n"))
+    assert.equals(vim.fn.getcwd(-1, -1), vim.fn.getcwd())
+    assert.same({}, vim.api.nvim_get_autocmds({ group = "nvim.dir.listing", buffer = 0 }))
+    assert.same({ "a.txt" }, test_util.parse_entries(0))
+  end)
 end)

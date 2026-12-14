@@ -1,6 +1,6 @@
 local default_config = {
   -- Oil will take over directory buffers (e.g. `vim .` or `:e src/`)
-  -- Set to false if you want some other plugin (e.g. netrw) to open when you edit directories.
+  -- Set to false if you want some other plugin (e.g. the builtin directory browser or netrw) to open when you edit directories.
   default_file_explorer = true,
   -- Id is automatically added at the beginning, and name at the end
   -- See :help oil-columns
@@ -254,7 +254,7 @@ local M = {}
 ---@alias oil.setupOpts oil.SetupOpts
 
 ---@class (exact) oil.SetupOpts
----@field default_file_explorer? boolean Oil will take over directory buffers (e.g. `vim .` or `:e src/`). Set to false if you still want to use netrw.
+---@field default_file_explorer? boolean Oil will take over directory buffers (e.g. `vim .` or `:e src/`). Set to false if you still want to use the builtin directory browser or netrw.
 ---@field columns? oil.ColumnSpec[] The columns to display. See :help oil-columns.
 ---@field buf_options? table<string, any> Buffer-local options to use for oil buffers
 ---@field win_options? table<string, any> Window-local options to use for oil buffers

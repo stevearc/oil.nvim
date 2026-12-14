@@ -99,7 +99,7 @@ M.will_perform_file_operations = function(actions)
       return
     end
     for uri, _ in pairs(edited_uris) do
-      local bufnr = vim.uri_to_bufnr(uri)
+      local bufnr = util.uri_to_bufnr(uri)
       local was_open = buf_was_modified[bufnr] ~= nil
       local was_modified = buf_was_modified[bufnr]
       local should_save = autosave == true or (autosave == "unmodified" and not was_modified)

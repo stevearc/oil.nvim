@@ -800,6 +800,29 @@ M.select = function(opts, callback)
   end)
 end
 
+---Remove the state left behind if the builtin directory browser (nvim 0.13+) already rendered a
+---listing into this buffer (e.g. if oil was lazy-loaded after VimEnter)
+---@param bufnr integer
+local function clear_nvim_dir_state(bufnr)
+  if vim.b[bufnr].nvim_dir == nil then
+    return
+  end
+  vim.b[bufnr].nvim_dir = nil
+  pcall(vim.api.nvim_clear_autocmds, { group = "nvim.dir.listing", buffer = bufnr })
+  local plug_pattern = "^<Plug>%(nvim%-dir%-"
+  for _, map in ipairs(vim.api.nvim_buf_get_keymap(bufnr, "n")) do
+    if map.lhs:match(plug_pattern) or (map.rhs and map.rhs:match(plug_pattern)) then
+      vim.api.nvim_buf_del_keymap(bufnr, "n", map.lhs)
+    end
+  end
+  vim.bo[bufnr].readonly = false
+  vim.bo[bufnr].modifiable = true
+  -- The directory browser sets a buffer-local working directory
+  vim.api.nvim_buf_call(bufnr, function()
+    pcall(vim.cmd.bcd, { bang = true })
+  end)
+end
+
 ---@param bufnr integer
 ---@return boolean
 local function maybe_hijack_directory_buffer(bufnr)
@@ -813,6 +836,7 @@ local function maybe_hijack_directory_buffer(bufnr)
   if util.parse_url(bufname) or vim.fn.isdirectory(bufname) == 0 then
     return false
   end
+  clear_nvim_dir_state(bufnr)
   local new_name = util.addslash(
     config.adapter_to_scheme.files .. fs.os_to_posix_path(vim.fn.fnamemodify(bufname, ":p"))
   )
@@ -1207,6 +1231,10 @@ M.setup = function(opts)
     if vim.fn.exists("#FileExplorer") then
       vim.api.nvim_create_augroup("FileExplorer", { clear = true })
     end
+    -- Disable the builtin directory browser (nvim 0.13+). If it was already loaded, delete its
+    -- augroup so it stops opening directories (see :help dir-disable)
+    vim.g.loaded_nvim_dir_plugin = 1
+    pcall(vim.api.nvim_del_augroup_by_name, "nvim.dir")
   end
 
   local patterns = {}

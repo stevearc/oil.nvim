@@ -53,7 +53,8 @@ jobs:
         include:
           - nvim_tag: v0.10.4
           - nvim_tag: v0.11.0
-          - nvim_tag: v0.12.2
+          - nvim_tag: v0.12.6
+          - nvim_tag: v0.13.0
 
     name: Run tests
     runs-on: self-hosted-ubuntu
