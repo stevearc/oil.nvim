@@ -384,6 +384,7 @@ Note that older versions of Neovim don't support numbers in the url, so for Neov
 - [Show CWD in the winbar](doc/recipes.md#show-cwd-in-the-winbar)
 - [Hide gitignored files and show git tracked hidden files](doc/recipes.md#hide-gitignored-files-and-show-git-tracked-hidden-files)
 - [Use FreeDesktop trash on MacOS](doc/recipes.md#use-freedesktop-trash-on-macos)
+- [Bookmark local Oil directories with Harpoon 2](doc/recipes.md#bookmark-local-oil-directories-with-harpoon-2)
 
 ## Third-party extensions
 
