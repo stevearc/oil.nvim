@@ -8,6 +8,7 @@ Have a cool recipe to share? Open a pull request and add it to this doc!
 - [Show CWD in the winbar](#show-cwd-in-the-winbar)
 - [Hide gitignored files and show git tracked hidden files](#hide-gitignored-files-and-show-git-tracked-hidden-files)
 - [Use FreeDesktop trash on MacOS](#use-freedesktop-trash-on-macos)
+- [Bookmark local Oil directories with Harpoon 2](#bookmark-local-oil-directories-with-harpoon-2)
 
 <!-- /TOC -->
 
@@ -133,4 +134,41 @@ If you want all the oil.nvim trash features on MacOS, you can use the FreeDeskto
 
 ```lua
 package.loaded["oil.adapters.trash.mac"] = require("oil.adapters.trash.freedesktop")
+```
+
+## Bookmark local Oil directories with Harpoon 2
+
+Use a separate [Harpoon 2](https://github.com/ThePrimeagen/harpoon/tree/harpoon2) list for local Oil directories. Harpoon
+also needs Plenary, as described in its installation instructions. If you already configure Harpoon, merge the
+`oil_dirs` entry into your existing `harpoon:setup()` call.
+
+From a local Oil buffer, run `:HarpoonOilAdd` to bookmark its directory. Run `:HarpoonOilOpen` to open the list, then
+press Enter on a bookmark to reopen that directory in Oil. Harpoon's default file list stays unchanged.
+
+```lua
+local harpoon = require("harpoon")
+local oil = require("oil")
+
+harpoon:setup({
+  oil_dirs = {
+    select = function(item)
+      if item and vim.fn.isdirectory(item.value) == 1 then
+        oil.open(item.value)
+      end
+    end,
+  },
+})
+
+vim.api.nvim_create_user_command("HarpoonOilAdd", function()
+  local dir = oil.get_current_dir()
+  if not dir then
+    vim.notify("Open a local Oil directory first", vim.log.levels.WARN)
+    return
+  end
+  harpoon:list("oil_dirs"):add({ value = dir, context = {} })
+end, {})
+
+vim.api.nvim_create_user_command("HarpoonOilOpen", function()
+  harpoon.ui:toggle_quick_menu(harpoon:list("oil_dirs"))
+end, {})
 ```
