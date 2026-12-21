@@ -183,6 +183,73 @@ a.describe("files adapter", function()
     })
   end)
 
+  ---Run fn and track how many directories are open at the same time
+  ---@param fn fun()
+  ---@return integer still_open
+  ---@return integer peak
+  local function track_open_dirs(fn)
+    local uv = vim.uv or vim.loop
+    local orig_opendir, orig_closedir = uv.fs_opendir, uv.fs_closedir
+    local open, peak = 0, 0
+    uv.fs_opendir = function(path, cb, entries)
+      return orig_opendir(path, function(err, dir)
+        if not err then
+          open = open + 1
+          peak = math.max(peak, open)
+        end
+        cb(err, dir)
+      end, entries)
+    end
+    uv.fs_closedir = function(dir, cb)
+      open = open - 1
+      return orig_closedir(dir, cb)
+    end
+    local ok, err = pcall(fn)
+    uv.fs_opendir, uv.fs_closedir = orig_opendir, orig_closedir
+    if not ok then
+      error(err)
+    end
+    return open, peak
+  end
+
+  a.it("Copies and deletes large trees with a bounded number of open directories", function()
+    local num_dirs = 3 * fs.MAX_OPEN_DIRS
+    local paths = {}
+    for i = 1, num_dirs do
+      table.insert(paths, string.format("a/d%d/sub/f.txt", i))
+    end
+    tmpdir:create(paths)
+    local root = "oil://" .. vim.fn.fnamemodify(tmpdir.path, ":p")
+    local copy_err, delete_err
+    local still_open, peak = track_open_dirs(function()
+      copy_err = a.wrap(files.perform_action, 2)({
+        src_url = root .. "a",
+        dest_url = root .. "b",
+        entry_type = "directory",
+        type = "copy",
+      })
+      delete_err = a.wrap(files.perform_action, 2)({
+        url = root .. "a",
+        entry_type = "directory",
+        type = "delete",
+      })
+    end)
+    assert.is_nil(copy_err)
+    assert.is_nil(delete_err)
+    assert.equals(0, still_open)
+    assert.is_true(
+      peak <= fs.MAX_OPEN_DIRS,
+      string.format("%d directories open at once, limit is %d", peak, fs.MAX_OPEN_DIRS)
+    )
+    local expected = { ["b/"] = true }
+    for i = 1, num_dirs do
+      expected[string.format("b/d%d/", i)] = true
+      expected[string.format("b/d%d/sub/", i)] = true
+      expected[string.format("b/d%d/sub/f.txt", i)] = string.format("a/d%d/sub/f.txt", i)
+    end
+    tmpdir:assert_fs(expected)
+  end)
+
   a.it("Editing a new oil://path/ creates an oil buffer", function()
     local tmpdir_url = "oil://" .. vim.fn.fnamemodify(tmpdir.path, ":p") .. "/"
     vim.cmd.edit({ args = { tmpdir_url } })
