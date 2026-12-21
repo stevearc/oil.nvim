@@ -197,6 +197,93 @@ M.listdir = function(dir, cb)
   end, 10000)
 end
 
+-- recursive_delete and recursive_copy work on all the entries of a tree at
+-- once. Without a limit on how many directories are open at the same time, a
+-- large tree (e.g. node_modules) runs out of file descriptors and the operation
+-- fails halfway through with EMFILE.
+M.MAX_OPEN_DIRS = 32
+local open_dirs = 0
+local dir_queue = {}
+local dir_queue_head = 1
+local dir_queue_tail = 0
+
+---Call fn once a directory slot is free. fn must call release_dir_slot when done.
+---@param fn fun()
+local function acquire_dir_slot(fn)
+  if open_dirs < M.MAX_OPEN_DIRS then
+    open_dirs = open_dirs + 1
+    fn()
+  else
+    dir_queue_tail = dir_queue_tail + 1
+    dir_queue[dir_queue_tail] = fn
+  end
+end
+
+local function release_dir_slot()
+  if dir_queue_head > dir_queue_tail then
+    open_dirs = open_dirs - 1
+    return
+  end
+  -- Hand the slot straight to the next waiter
+  local fn = dir_queue[dir_queue_head]
+  dir_queue[dir_queue_head] = nil
+  dir_queue_head = dir_queue_head + 1
+  if dir_queue_head > dir_queue_tail then
+    dir_queue_head, dir_queue_tail = 1, 0
+  end
+  fn()
+end
+
+---Read all the entries of a directory. The directory is closed before cb runs,
+---so a recursive operation never holds more than MAX_OPEN_DIRS of them open.
+---@param dir string
+---@param cb fun(err: nil|string, entries: nil|{type: oil.EntryType, name: string}[])
+local function read_all_entries(dir, cb)
+  acquire_dir_slot(function()
+    local all = {}
+    M.listdir(dir, function(err, entries)
+      if entries then
+        vim.list_extend(all, entries)
+        return
+      end
+      release_dir_slot()
+      if err then
+        cb(err)
+      else
+        cb(nil, all)
+      end
+    end)
+  end)
+end
+
+---Run fn on every entry concurrently. cb is called once: with the first error,
+---or after all of them succeed.
+---@param entries {type: oil.EntryType, name: string}[]
+---@param fn fun(entry: {type: oil.EntryType, name: string}, done: fun(err: nil|string))
+---@param cb fun(err: nil|string)
+local function for_each_entry(entries, fn, cb)
+  local waiting = #entries
+  if waiting == 0 then
+    return cb()
+  end
+  local failed = false
+  for _, entry in ipairs(entries) do
+    fn(entry, function(err)
+      if failed then
+        return
+      end
+      if err then
+        failed = true
+        return cb(err)
+      end
+      waiting = waiting - 1
+      if waiting == 0 then
+        cb()
+      end
+    end)
+  end
+end
+
 ---@param entry_type oil.EntryType
 ---@param path string
 ---@param cb fun(err: nil|string)
@@ -204,49 +291,20 @@ M.recursive_delete = function(entry_type, path, cb)
   if entry_type ~= "directory" then
     return uv.fs_unlink(path, cb)
   end
-  ---@diagnostic disable-next-line: param-type-mismatch, discard-returns
-  uv.fs_opendir(path, function(open_err, fd)
-    if open_err then
-      return cb(open_err)
+  read_all_entries(path, function(err, entries)
+    if err then
+      return cb(err)
     end
-    local failed = false
-    local poll
-    poll = function(inner_cb)
-      uv.fs_readdir(fd, function(err, entries)
-        if err then
-          return inner_cb(err)
-        elseif entries then
-          local waiting = #entries
-          local function complete(err2)
-            if failed then
-              return
-            end
-            if err2 then
-              failed = true
-              return inner_cb(err2)
-            end
-            waiting = waiting - 1
-            if waiting == 0 then
-              poll(inner_cb)
-            end
-          end
-          for _, entry in ipairs(entries) do
-            M.recursive_delete(entry.type, path .. M.sep .. entry.name, complete)
-          end
-        else
-          inner_cb()
-        end
-      end)
-    end
-    poll(function(err)
-      uv.fs_closedir(fd)
-      if err then
-        return cb(err)
+    assert(entries)
+    for_each_entry(entries, function(entry, done)
+      M.recursive_delete(entry.type, path .. M.sep .. entry.name, done)
+    end, function(err2)
+      if err2 then
+        return cb(err2)
       end
       uv.fs_rmdir(path, cb)
     end)
-    ---@diagnostic disable-next-line: param-type-mismatch
-  end, 10000)
+  end)
 end
 
 ---Move the undofile for the file at src_path to dest_path
@@ -309,48 +367,20 @@ M.recursive_copy = function(entry_type, src_path, dest_path, cb)
       if mkdir_err then
         return cb(mkdir_err)
       end
-      ---@diagnostic disable-next-line: param-type-mismatch, discard-returns
-      uv.fs_opendir(src_path, function(open_err, fd)
-        if open_err then
-          return cb(open_err)
+      read_all_entries(src_path, function(err, entries)
+        if err then
+          return cb(err)
         end
-        local failed = false
-        local poll
-        poll = function(inner_cb)
-          uv.fs_readdir(fd, function(err, entries)
-            if err then
-              return inner_cb(err)
-            elseif entries then
-              local waiting = #entries
-              local function complete(err2)
-                if failed then
-                  return
-                end
-                if err2 then
-                  failed = true
-                  return inner_cb(err2)
-                end
-                waiting = waiting - 1
-                if waiting == 0 then
-                  poll(inner_cb)
-                end
-              end
-              for _, entry in ipairs(entries) do
-                M.recursive_copy(
-                  entry.type,
-                  src_path .. M.sep .. entry.name,
-                  dest_path .. M.sep .. entry.name,
-                  complete
-                )
-              end
-            else
-              inner_cb()
-            end
-          end)
-        end
-        poll(cb)
-        ---@diagnostic disable-next-line: param-type-mismatch
-      end, 10000)
+        assert(entries)
+        for_each_entry(entries, function(entry, done)
+          M.recursive_copy(
+            entry.type,
+            src_path .. M.sep .. entry.name,
+            dest_path .. M.sep .. entry.name,
+            done
+          )
+        end, cb)
+      end)
     end)
   end)
 end
