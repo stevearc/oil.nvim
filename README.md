@@ -133,6 +133,8 @@ require("oil").setup()
 
 Then open a directory with `nvim .`. Use `<CR>` to open a file/directory, and `-` to go up a directory. Otherwise, just treat it like a normal buffer and make changes as you like. Remember to `:w` when you're done to actually perform the actions.
 
+Existing files and directories that differ by leading or trailing spaces stay distinct when you save unrelated changes. Oil still trims whitespace from new names.
+
 If you want to mimic the `vim-vinegar` method of navigating to the parent directory of a file, add this keymap:
 
 ```lua

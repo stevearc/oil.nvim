@@ -170,6 +170,35 @@ describe("parser", function()
     }, errors)
   end)
 
+  it("distinguishes existing names with leading or trailing spaces", function()
+    local x = test_adapter.test_set("/foo/x", "directory")
+    local spaced = test_adapter.test_set("/foo/ x", "directory")
+    local trailing = test_adapter.test_set("/foo/x ", "file")
+    vim.cmd.edit({ args = { "oil-test:///foo/" } })
+    local bufnr = vim.api.nvim_get_current_buf()
+    local widths = {}
+    local lines = util.render_table({
+      view.format_entry_cols(x, {}, widths, test_adapter, false),
+      view.format_entry_cols(spaced, {}, widths, test_adapter, false),
+      view.format_entry_cols(trailing, {}, widths, test_adapter, false),
+    }, widths)
+    table.insert(lines, "y/")
+    set_lines(bufnr, lines)
+    local diffs, errors = parser.parse(bufnr)
+    assert.are.same({}, errors)
+    assert.are.same({ { entry_type = "directory", name = "y", type = "new" } }, diffs)
+  end)
+
+  it("keeps a leading space after a column but allows removing it", function()
+    local file = test_adapter.test_set("/foo/ x", "file")
+    local prefix = string.format("/%d file ", file[FIELD_ID])
+    local parsed = assert(parser.parse_line(test_adapter, prefix .. " x", { "type" }))
+    assert.equals(" x", parsed.data.name)
+    assert.equals(#prefix, parsed.ranges.name[1])
+    parsed = assert(parser.parse_line(test_adapter, prefix .. "x", { "type" }))
+    assert.equals("x", parsed.data.name)
+  end)
+
   it("ignores new dirs with empty name", function()
     vim.cmd.edit({ args = { "oil-test:///foo/" } })
     local bufnr = vim.api.nvim_get_current_buf()

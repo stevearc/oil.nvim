@@ -119,6 +119,17 @@ M.parse_line = function(adapter, line, column_defs)
     return { data = ret, ranges = ranges }
   end
 
+  -- Column padding and trimming can hide whitespace in an existing name.
+  -- Only restore it if the full name and its separator are still on the line.
+  local original = entry[FIELD_NAME]
+  if original ~= ret.name and vim.trim(original) == vim.trim(ret.name or "") then
+    local suffix = original .. (ret._type == "directory" and "/" or "")
+    if vim.endswith(line, " " .. suffix) then
+      ret.name = original
+      ranges.name[1] = #line - #suffix
+    end
+  end
+
   -- Parse the symlink syntax
   local meta = entry[FIELD_META]
   local entry_type = entry[FIELD_TYPE]
