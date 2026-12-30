@@ -52,13 +52,13 @@ benchmark: scripts/benchmark.nvim
 	@cat perf/tmp/benchmark.txt
 
 scripts/nvim_doc_tools:
-	git clone https://github.com/stevearc/nvim_doc_tools scripts/nvim_doc_tools
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE git clone https://github.com/stevearc/nvim_doc_tools scripts/nvim_doc_tools
 
 scripts/nvim-typecheck-action:
-	git clone https://github.com/stevearc/nvim-typecheck-action scripts/nvim-typecheck-action
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE git clone https://github.com/stevearc/nvim-typecheck-action scripts/nvim-typecheck-action
 
 scripts/benchmark.nvim:
-	git clone https://github.com/stevearc/benchmark.nvim scripts/benchmark.nvim
+	env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE git clone https://github.com/stevearc/benchmark.nvim scripts/benchmark.nvim
 
 ## clean: reset the repository to a clean state
 .PHONY: clean

@@ -39,7 +39,7 @@ end
 ---@param path string
 ---@param cb fun(err: nil|string)
 M.touch = function(path, cb)
-  uv.fs_open(path, "a", 420, function(err, fd) -- 0644
+  uv.fs_open(path, "a", 438, function(err, fd) -- 0666, filtered by the process umask
     if err then
       cb(err)
     else
@@ -147,7 +147,7 @@ end
 ---@param dir string
 ---@param mode? integer
 M.mkdirp = function(dir, mode)
-  mode = mode or 493
+  mode = mode or 511 -- 0777, filtered by the process umask
   local mod = ""
   local path = dir
   while vim.fn.isdirectory(path) == 0 do
@@ -209,6 +209,7 @@ M.recursive_delete = function(entry_type, path, cb)
     if open_err then
       return cb(open_err)
     end
+    local failed = false
     local poll
     poll = function(inner_cb)
       uv.fs_readdir(fd, function(err, entries)
@@ -216,10 +217,12 @@ M.recursive_delete = function(entry_type, path, cb)
           return inner_cb(err)
         elseif entries then
           local waiting = #entries
-          local complete
-          complete = function(err2)
+          local function complete(err2)
+            if failed then
+              return
+            end
             if err2 then
-              complete = function() end
+              failed = true
               return inner_cb(err2)
             end
             waiting = waiting - 1
@@ -311,6 +314,7 @@ M.recursive_copy = function(entry_type, src_path, dest_path, cb)
         if open_err then
           return cb(open_err)
         end
+        local failed = false
         local poll
         poll = function(inner_cb)
           uv.fs_readdir(fd, function(err, entries)
@@ -318,10 +322,12 @@ M.recursive_copy = function(entry_type, src_path, dest_path, cb)
               return inner_cb(err)
             elseif entries then
               local waiting = #entries
-              local complete
-              complete = function(err2)
+              local function complete(err2)
+                if failed then
+                  return
+                end
                 if err2 then
-                  complete = function() end
+                  failed = true
                   return inner_cb(err2)
                 end
                 waiting = waiting - 1
