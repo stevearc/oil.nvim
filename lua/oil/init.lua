@@ -590,7 +590,10 @@ M.open_preview = function(opts, callback)
 
     -- If we called open_preview during an autocmd, then the edit command may not trigger the
     -- BufReadCmd to load the buffer. So we need to do it manually.
-    if util.is_oil_bufnr(filebufnr) then
+    if
+      util.is_oil_bufnr(filebufnr)
+      and not (vim.api.nvim_buf_is_loaded(filebufnr) and vim.bo[filebufnr].filetype == "oil")
+    then
       M.load_oil_buffer(filebufnr)
     end
 
